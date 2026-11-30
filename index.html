@@ -506,8 +506,8 @@ const PALETTE = [
   { id:E.DRY_ICE,    name:'Сухой лёд',cat:'new',    tile:'#b3e5fc', sw:'#bae6fd', desc:'Очень холодный блок, сублимирует в CO₂', ico:'dryice' },
   { id:E.CO2,        name:'Углекислый газ',cat:'new',tile:'#b0bec5', sw:'#94a3b8', desc:'Тяжёлый газ: оседает и тушит огонь', ico:'co2' },
   { id:E.HYDROGEN,   name:'Водород',  cat:'fire',   tile:'#e0f2fe', sw:'#7dd3fc', desc:'Лёгкий горючий газ, взрывается от огня', ico:'hydrogen' },
-  { id:E.LEAD,       name:'Свинец',   cat:'solid',  tile:'#90a4ae', sw:'#64748b', desc:'Тяжёлый проводящий металл, плавится при 327°C', ico:'lead' },
-  { id:E.MOLTEN_LEAD,name:'Расплав свинца',cat:'liquid',tile:'#78909c', sw:'#94a3b8', desc:'Жидкий металл: застывает ниже 300°C', ico:'moltenlead' },
+  { id:E.LEAD,       name:'Свинец (Pb)',cat:'solid', tile:'#90a4ae', sw:'#64748b', desc:'Отдельный тяжёлый металл; плавится при 327°C', ico:'lead' },
+  { id:E.MOLTEN_LEAD,name:'Жидкий свинец',cat:'liquid',tile:'#78909c', sw:'#94a3b8', desc:'Серебристый расплав свинца; застывает обратно в металл', ico:'moltenlead' },
   { id:E.MOLTEN_IRON,name:'Расплав железа',cat:'liquid',tile:'#ff7043', sw:'#f97316', desc:'Красный металл: застывает обратно в железо', ico:'molteniron' },
   { id:E.SEED,      name:'Семена',   cat:'nature', tile:'#9ccc65', sw:'#a16207', desc:'Прорастают на воде и земле', ico:'seed' },
 
@@ -641,7 +641,7 @@ function tileIcon(type) {
     case 'dryice': return `<svg viewBox="0 0 36 36"><path d="M18 4 V32 M6 11 L30 25 M30 11 L6 25 M11 6 L25 30 M25 6 L11 30" stroke="#e0f2fe" stroke-width="3.2" stroke-linecap="round" ${s}/><circle cx="18" cy="18" r="3" fill="#38bdf8"/></svg>`;
     case 'co2': return `<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="13" fill="#cbd5e1" ${s}/><text x="18" y="22" font-size="9" font-weight="900" text-anchor="middle" fill="#334155" font-family="Arial">CO₂</text></svg>`;
     case 'hydrogen': return `<svg viewBox="0 0 36 36"><circle cx="18" cy="17" r="12" fill="#bae6fd" ${s}/><path d="M16 29 L18 33 L20 29" fill="#7dd3fc" ${s}/><text x="18" y="21" font-size="11" font-weight="900" text-anchor="middle" fill="#075985" font-family="Arial">H₂</text></svg>`;
-    case 'lead': return `<svg viewBox="0 0 36 36"><path d="M7 12 H29 L26 29 H10 Z" fill="#64748b" ${s}/><path d="M11 16 H25 M12 21 H24" stroke="#cbd5e1" stroke-width="2"/></svg>`;
+    case 'lead': return `<svg viewBox="0 0 36 36"><rect x="6" y="6" width="24" height="24" rx="3" fill="#64748b" ${s}/><text x="18" y="22" font-size="12" font-weight="900" text-anchor="middle" fill="#f8fafc" font-family="Arial">Pb</text></svg>`;
     case 'moltenlead': return `<svg viewBox="0 0 36 36"><path d="M6 25 Q12 20 18 24 Q24 28 30 22 L28 29 H8 Z" fill="#94a3b8" ${s}/><path d="M10 20 Q15 16 20 20 T30 19" fill="none" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/></svg>`;
     case 'molteniron': return `<svg viewBox="0 0 36 36"><path d="M6 25 Q12 20 18 24 Q24 28 30 22 L28 29 H8 Z" fill="#ea580c" ${s}/><path d="M10 20 Q15 16 20 20 T30 19" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round"/></svg>`;
     case 'lava': return `<svg viewBox="0 0 36 36"><path d="M6 30 L14 14 L22 14 L30 30 Z" fill="#7c2d12" ${s}/><path d="M14 14 Q18 22 22 14" fill="#ff3d00" ${s}/><circle cx="15" cy="9" r="2" fill="#fde047"/><circle cx="21" cy="7" r="2.2" fill="#ff3d00"/><circle cx="18" cy="11" r="1.8" fill="#fb923c"/></svg>`;
@@ -870,7 +870,7 @@ function setCell(i, id, customMeta) {
   else if (id === E.ANT || id === E.FISH) meta[i] = Math.random() < 0.5 ? 1 : 0;
   else meta[i] = 0;
 
-  if (id === E.FIRE) temp[i] = 650;
+  if (id === E.FIRE) temp[i] = 950;
   else if (id === E.LAVA) temp[i] = 1350;
   else if (id === E.PLASMA) temp[i] = 4800;
   else if (id === E.ICE) temp[i] = -18;
@@ -1271,8 +1271,9 @@ function stepSim() {
       } else if (c === E.SAND) {
         if (t > 1150) { setCell(i, E.GLASS); continue; }
       } else if (c === E.METAL) {
-        // Fire and plasma drive iron toward a melt point; the liquid metal cools back to iron.
-        if (hasNeighbor(x,y,i,E.FIRE) && temp[i] < 1600) temp[i] += Math.max(24, (1600 - temp[i]) * 0.32);
+        // A normal flame heats iron to a red glow, but only forge-hot sources melt it.
+        const flameLimit = hasNeighbor(x,y,i,E.OXYGEN) ? 1150 : 900;
+        if (hasNeighbor(x,y,i,E.FIRE) && temp[i] < flameLimit) temp[i] += Math.max(4, (flameLimit - temp[i]) * 0.12);
         if (hasNeighbor(x,y,i,E.LAVA) && temp[i] < 1250) temp[i] += Math.max(8, (1250 - temp[i]) * 0.12);
         if (hasNeighbor(x,y,i,E.PLASMA) && temp[i] < 2200) temp[i] += Math.max(12, (2200 - temp[i]) * 0.16);
         if (temp[i] > 1450) { setCell(i, E.MOLTEN_IRON); continue; }
@@ -1532,9 +1533,10 @@ function stepSim() {
           if (hasNeighbor(x,y,i,E.FIRE) || hasNeighbor(x,y,i,E.PLASMA)) { setCell(i,E.EMPTY); continue; }
         }
         if (c === E.FIRE || c === E.PLASMA) {
-          temp[i] = c === E.PLASMA ? 4500 : 1650;
-          heatNeighbors(x, y, i, c === E.PLASMA ? 2200 : 1500);
-          if (c === E.FIRE && hasNeighbor(x,y,i,E.OXYGEN)) { temp[i] += 120; if (meta[i] < 55) meta[i] += 2; }
+          const oxygenFed = c === E.FIRE && hasNeighbor(x,y,i,E.OXYGEN);
+          temp[i] = c === E.PLASMA ? 4500 : oxygenFed ? 1150 : 950;
+          heatNeighbors(x, y, i, c === E.PLASMA ? 2200 : oxygenFed ? 900 : 700);
+          if (oxygenFed && meta[i] < 55) meta[i] += 2;
           // Extinguish in water
           if (touchReplace(x, y, i, E.WATER, E.STEAM)) { setCell(i, E.SMOKE); continue; }
           if (meta[i] <= 1) {
@@ -1951,9 +1953,11 @@ function renderSim() {
         case E.LEAD:
           col = packRGBA(91+(s&16),103+(s&18),116+(s&20));
           break;
-        case E.MOLTEN_LEAD:
-          col = packRGBA(135+(s&24),150+(s&22),165+(s&20));
+        case E.MOLTEN_LEAD: {
+          const shine = ((x + frame) & 7) < 2;
+          col = shine ? packRGBA(245,250,255) : packRGBA(112+(s&18),132+(s&20),148+(s&22));
           break;
+        }
         case E.MOLTEN_IRON:
           col = ((x+y+frame)&3)===0 ? packRGBA(255,238,150) : packRGBA(235,65+(s&24),12);
           break;
