@@ -784,7 +784,7 @@ const oCanvas = document.getElementById('overlayCanvas');
 const oCtx = oCanvas.getContext('2d');
 
 let W = 180, H = 260, N = W * H;
-let grid, temp, meta, shade, elec, stamp, mixA, mixB, mixRatio;
+let grid, temp, tempNext, meta, shade, elec, stamp, mixA, mixB, mixRatio;
 let imgData, buf32;
 let bgHex = '#02030a';
 let bgPacked = packRGBA(2, 3, 10);
@@ -794,12 +794,14 @@ function allocGrid(w, h) {
   canvas.width = W; canvas.height = H;
   grid  = new Uint8Array(N);
   temp  = new Float32Array(N);
+  tempNext = new Float32Array(N);
   meta  = new Uint8Array(N);   // clone element / life / wet / sponge amount / ant dir
   shade = new Uint8Array(N);   // per-particle color grain 0..255
   elec  = new Uint8Array(N);   // 0=none, 1=head, 2=tail
   stamp = new Uint16Array(N);
   mixA = new Uint8Array(N); mixB = new Uint8Array(N); mixRatio = new Uint8Array(N);
   temp.fill(22);
+  tempNext.fill(22);
   imgData = ctx.createImageData(W, H);
   buf32 = new Uint32Array(imgData.data.buffer);
 }
@@ -962,6 +964,41 @@ function explode(cx, cy, radius, power=1) {
   }
 }
 
+/* ==================== THERMAL CONDUCTION ==================== */
+function thermalConductivity(id) {
+  if (id === E.METAL || id === E.WIRE || id === E.STEEL || id === E.COPPER || id === E.GOLD || id === E.LEAD || id === E.MOLTEN_LEAD) return 0.055;
+  if (id === E.WATER || id === E.SALTWATER || id === E.MERCURY || id === E.LAVA) return 0.04;
+  if (id === E.EMPTY || GAS_T[id]) return 0.012;
+  return 0.024;
+}
+
+function diffuseHeat() {
+  // Transfer heat from a snapshot into a separate buffer so scan order cannot
+  // create or destroy energy. Pairwise exchange is symmetric and material-aware.
+  tempNext.set(temp);
+  for (let y = 0; y < H; y++) {
+    const row = y * W;
+    for (let x = 0; x < W; x++) {
+      const i = row + x;
+      if (x + 1 < W) {
+        const j = i + 1, delta = temp[j] - temp[i];
+        if (Math.abs(delta) > 0.05) {
+          const q = delta * (thermalConductivity(grid[i]) + thermalConductivity(grid[j])) * 0.5;
+          tempNext[i] += q; tempNext[j] -= q;
+        }
+      }
+      if (y + 1 < H) {
+        const j = i + W, delta = temp[j] - temp[i];
+        if (Math.abs(delta) > 0.05) {
+          const q = delta * (thermalConductivity(grid[i]) + thermalConductivity(grid[j])) * 0.5;
+          tempNext[i] += q; tempNext[j] -= q;
+        }
+      }
+    }
+  }
+  temp.set(tempNext);
+}
+
 /* ==================== PHYSICS STEP ==================== */
 const DIRS4 = [-1, 1]; // x offsets
 
@@ -969,6 +1006,7 @@ function stepSim() {
   frame++;
   stepId = (stepId + 1) & 0xFFFF;
   if (stepId === 0) { stamp.fill(0); stepId = 1; }
+  diffuseHeat();
 
   const gDir = gravityDir; // 1 down, -1 up, 2 right, -2 left, 0 zero
   const horizontal = Math.abs(gDir) === 2;
@@ -1010,19 +1048,7 @@ function stepSim() {
         elec[i] = 0;
       }
 
-      // ---------- HEAT DIFFUSION (sampled for speed) ----------
-      let t = temp[i];
-      if ((frame + x + y) & 1) {
-        let sum = t, cnt = 1;
-        const rate = (c === E.METAL || c === E.WIRE) ? 0.35 : 0.14;
-        if (x > 0)     { sum += temp[i - 1]; cnt++; }
-        if (x < W - 1) { sum += temp[i + 1]; cnt++; }
-        if (y > 0)     { sum += temp[i - W]; cnt++; }
-        if (y < H - 1) { sum += temp[i + W]; cnt++; }
-        const avg = sum / cnt;
-        t += (avg - t) * rate;
-        temp[i] = t;
-      }
+      const t = temp[i];
 
       // ---------- SPECIAL ELEMENTS & REACTIONS ----------
       if (c === E.BATTERY) {
@@ -1230,7 +1256,7 @@ function stepSim() {
         if (t >= 106) { setCell(i, Math.random() < 0.5 ? E.STEAM : E.SALT); continue; }
         if (t <= -14) { setCell(i, E.ICE); continue; }
       } else if (c === E.ICE) {
-        temp[i] = Math.min(t, t - 0.15);
+        // Ice absorbs incoming heat and melts near zero instead of acting as an endless freezer.
         if (t > 4) { setCell(i, E.WATER); continue; }
         continue;
       } else if (c === E.SNOW) {
@@ -2191,7 +2217,7 @@ function updateTempReadout(gx, gy) {
 
 /* ==================== PRESET SCENES & SAVE SLOTS ==================== */
 function clearGrid() {
-  grid.fill(E.EMPTY); temp.fill(22); meta.fill(0); elec.fill(0); mixA.fill(0); mixB.fill(0); mixRatio.fill(0);
+  grid.fill(E.EMPTY); temp.fill(22); tempNext.fill(22); meta.fill(0); elec.fill(0); mixA.fill(0); mixB.fill(0); mixRatio.fill(0);
 }
 
 function drawRect(x0, y0, x1, y1, id, m) {
