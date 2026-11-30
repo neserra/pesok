@@ -1282,9 +1282,9 @@ function stepSim() {
           setCell(i,origin); continue;
         }
       } else if (c === E.METAL) {
-        const flameLimit = hasNeighbor(x,y,i,E.OXYGEN) ? 1800 : 1150;
-        if (hasNeighbor(x,y,i,E.FIRE) && temp[i] < flameLimit) temp[i] += Math.max(4,(flameLimit-temp[i])*0.12);
-        if (hasNeighbor(x,y,i,E.LAVA) && temp[i] < 1800) temp[i] += Math.max(8,(1800-temp[i])*0.12);
+        const flameLimit = hasNeighbor(x,y,i,E.OXYGEN) ? 2200 : 1750;
+        if (hasNeighbor(x,y,i,E.FIRE) && temp[i] < flameLimit) temp[i] += Math.max(8,(flameLimit-temp[i])*0.18);
+        if (hasNeighbor(x,y,i,E.LAVA) && temp[i] < 2200) temp[i] += Math.max(12,(2200-temp[i])*0.18);
         if (hasNeighbor(x,y,i,E.PLASMA) && temp[i] < 5000) temp[i] += Math.max(12,(5000-temp[i])*0.16);
         if (temp[i] >= MELTING_POINT[E.METAL]) {
           setCell(i,E.MOLTEN_IRON);
@@ -1304,8 +1304,8 @@ function stepSim() {
           const hasOxygen = hasNeighbor(x,y,i,E.OXYGEN);
           const hasLava = hasNeighbor(x,y,i,E.LAVA);
           const hasPlasma = hasNeighbor(x,y,i,E.PLASMA);
-          const target = hasPlasma ? 5000 : hasLava ? 1800 : hasFire ? (hasOxygen ? 1800 : 1150) : 0;
-          if (target > 0 && temp[i] < target) temp[i] += Math.max(4,(target-temp[i])*(hasFire || hasLava || hasPlasma ? 0.12 : 0.08));
+          const target = hasPlasma ? 5000 : hasLava ? 2200 : hasFire ? (hasOxygen ? 2200 : 1750) : 0;
+          if (target > 0 && temp[i] < target) temp[i] += Math.max(8,(target-temp[i])*0.18);
         }
         if (meltPoint > 0 && temp[i] >= meltPoint && c !== E.LEAD) {
           setCell(i,E.MOLTEN_GENERIC);
