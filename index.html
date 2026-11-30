@@ -330,7 +330,7 @@ input[type=range] {
 
   <!-- CATEGORY FILTER STRIP -->
   <div class="cat-strip" id="catStrip">
-    <button class="cat-chip active" data-cat="all">Все (92)</button>
+    <button class="cat-chip active" data-cat="all">Все (93)</button>
     <button class="cat-chip" data-cat="tools">Инструм.</button>
     <button class="cat-chip" data-cat="fire">Огонь</button>
     <button class="cat-chip" data-cat="powder">Сыпучие</button>
@@ -369,7 +369,7 @@ const E = {
   // Pseudo-tools (>= 100)
   MUD:64, COPPER:65, COAL:66, CHARCOAL:67, BUBBLE:68, SALTPETER:69, STEEL:70, MAGNET:71, CLAY:72, GRAVEL:73,
   GOLD:74, DIAMOND:75, RUST:76, LYE:77, SOAP:78, SYRUP:79, ALCOHOL:80, CUPRITES:81, MIX:82,
-  FIREPLACE:83, SODIUM:84, PHOSPHORUS:85, DRY_ICE:86, CO2:87, HYDROGEN:88, LEAD:89, MOLTEN_LEAD:90,
+  FIREPLACE:83, SODIUM:84, PHOSPHORUS:85, DRY_ICE:86, CO2:87, HYDROGEN:88, LEAD:89, MOLTEN_LEAD:90, MOLTEN_IRON:91,
   TOOL_HEAT:101, TOOL_COOL:102, TOOL_SPARK:103
 };
 
@@ -491,6 +491,7 @@ regPhys(E.CO2,        'G', -3);
 regPhys(E.HYDROGEN,   'G', -15, 100);
 regPhys(E.LEAD,       'S', 100, 0, 1);
 regPhys(E.MOLTEN_LEAD,'L', 110, 0, 1);
+regPhys(E.MOLTEN_IRON,'L', 88, 0, 1);
 
 // Palette definition (Order matches iconic SmellyMoo layout: Fire/Lava/Sand/Salt/Ice/Seed/Plant/Algae/Concrete/etc. right up front!)
 const PALETTE = [
@@ -507,6 +508,7 @@ const PALETTE = [
   { id:E.HYDROGEN,   name:'Водород',  cat:'fire',   tile:'#e0f2fe', sw:'#7dd3fc', desc:'Лёгкий горючий газ, взрывается от огня', ico:'hydrogen' },
   { id:E.LEAD,       name:'Свинец',   cat:'solid',  tile:'#90a4ae', sw:'#64748b', desc:'Тяжёлый проводящий металл, плавится при 327°C', ico:'lead' },
   { id:E.MOLTEN_LEAD,name:'Расплав свинца',cat:'liquid',tile:'#78909c', sw:'#94a3b8', desc:'Жидкий металл: застывает ниже 300°C', ico:'moltenlead' },
+  { id:E.MOLTEN_IRON,name:'Расплав железа',cat:'liquid',tile:'#ff7043', sw:'#f97316', desc:'Красный металл: застывает обратно в железо', ico:'molteniron' },
   { id:E.SEED,      name:'Семена',   cat:'nature', tile:'#9ccc65', sw:'#a16207', desc:'Прорастают на воде и земле', ico:'seed' },
 
   { id:E.LAVA,      name:'Лава',     cat:'fire',   tile:'#ef6c00', sw:'#ff3d00', desc:'Плавит всё, от воды → камень', ico:'lava' },
@@ -641,6 +643,7 @@ function tileIcon(type) {
     case 'hydrogen': return `<svg viewBox="0 0 36 36"><circle cx="18" cy="17" r="12" fill="#bae6fd" ${s}/><path d="M16 29 L18 33 L20 29" fill="#7dd3fc" ${s}/><text x="18" y="21" font-size="11" font-weight="900" text-anchor="middle" fill="#075985" font-family="Arial">H₂</text></svg>`;
     case 'lead': return `<svg viewBox="0 0 36 36"><path d="M7 12 H29 L26 29 H10 Z" fill="#64748b" ${s}/><path d="M11 16 H25 M12 21 H24" stroke="#cbd5e1" stroke-width="2"/></svg>`;
     case 'moltenlead': return `<svg viewBox="0 0 36 36"><path d="M6 25 Q12 20 18 24 Q24 28 30 22 L28 29 H8 Z" fill="#94a3b8" ${s}/><path d="M10 20 Q15 16 20 20 T30 19" fill="none" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+    case 'molteniron': return `<svg viewBox="0 0 36 36"><path d="M6 25 Q12 20 18 24 Q24 28 30 22 L28 29 H8 Z" fill="#ea580c" ${s}/><path d="M10 20 Q15 16 20 20 T30 19" fill="none" stroke="#fef3c7" stroke-width="2.5" stroke-linecap="round"/></svg>`;
     case 'lava': return `<svg viewBox="0 0 36 36"><path d="M6 30 L14 14 L22 14 L30 30 Z" fill="#7c2d12" ${s}/><path d="M14 14 Q18 22 22 14" fill="#ff3d00" ${s}/><circle cx="15" cy="9" r="2" fill="#fde047"/><circle cx="21" cy="7" r="2.2" fill="#ff3d00"/><circle cx="18" cy="11" r="1.8" fill="#fb923c"/></svg>`;
     case 'sand': return `<svg viewBox="0 0 36 36"><path d="M4 30 L19 15 L32 30 Z" fill="#fde047" ${s}/><path d="M10 8 L10 24" ${s}/><rect x="7" y="21" width="6" height="7" rx="1" fill="#64748b" ${s}/></svg>`;
     case 'water': return `<svg viewBox="0 0 36 36"><path d="M18 5 C24 14 27 19 27 24 A9 9 0 0 1 9 24 C9 19 12 14 18 5 Z" fill="#2563eb" ${s}/><path d="M14 22 A4 4 0 0 0 18 27" fill="none" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round"/></svg>`;
@@ -862,6 +865,8 @@ function setCell(i, id, customMeta) {
   else if (id === E.STEAM) meta[i] = 120 + ((Math.random() * 110) | 0);
   else if (id === E.TOXIC) meta[i] = 140 + ((Math.random() * 100) | 0);
   else if (id === E.FIREWORK) meta[i] = 28 + ((Math.random() * 26) | 0);
+  else if (id === E.MOLTEN_IRON) meta[i] = 90; // latent-heat plateau before solidifying
+  else if (id === E.MOLTEN_LEAD) meta[i] = 40;
   else if (id === E.ANT || id === E.FISH) meta[i] = Math.random() < 0.5 ? 1 : 0;
   else meta[i] = 0;
 
@@ -877,7 +882,9 @@ function setCell(i, id, customMeta) {
   else if (id === E.BUBBLE) meta[i] = 90 + ((Math.random()*80)|0);
   else if (id === E.STEAM) temp[i] = 115;
   else if (id === E.DRY_ICE) temp[i] = -78;
-  else if (id === E.SODIUM || id === E.PHOSPHORUS || id === E.CO2 || id === E.HYDROGEN || id === E.LEAD || id === E.MOLTEN_LEAD) temp[i] = 22;
+  else if (id === E.MOLTEN_IRON) temp[i] = 1550;
+  else if (id === E.MOLTEN_LEAD) temp[i] = 370;
+  else if (id === E.SODIUM || id === E.PHOSPHORUS || id === E.CO2 || id === E.HYDROGEN || id === E.LEAD) temp[i] = 22;
   else if (id === E.EMPTY) temp[i] = 22;
 }
 
@@ -966,7 +973,7 @@ function explode(cx, cy, radius, power=1) {
 
 /* ==================== THERMAL CONDUCTION ==================== */
 function thermalConductivity(id) {
-  if (id === E.METAL || id === E.WIRE || id === E.STEEL || id === E.COPPER || id === E.GOLD || id === E.LEAD || id === E.MOLTEN_LEAD) return 0.055;
+  if (id === E.METAL || id === E.WIRE || id === E.STEEL || id === E.COPPER || id === E.GOLD || id === E.LEAD || id === E.MOLTEN_LEAD || id === E.MOLTEN_IRON) return 0.055;
   if (id === E.WATER || id === E.SALTWATER || id === E.MERCURY || id === E.LAVA) return 0.04;
   if (id === E.EMPTY || GAS_T[id]) return 0.012;
   return 0.024;
@@ -1234,8 +1241,7 @@ function stepSim() {
         }
       } else if (c === E.DRY_ICE) {
         if (t>-70) { setCell(i,E.CO2); temp[i]=-55; continue; }
-        temp[i]=Math.min(t,-78);
-        heatNeighbors(x,y,i,-65);
+        // It absorbs heat naturally through conduction, then sublimates into CO₂.
         continue;
       } else if (c === E.CO2) {
         if (hasNeighbor(x,y,i,E.FIRE)) touchReplace(x,y,i,E.FIRE,E.SMOKE);
@@ -1247,7 +1253,8 @@ function stepSim() {
         if (t>327) { setCell(i,E.MOLTEN_LEAD); continue; }
         continue;
       } else if (c === E.MOLTEN_LEAD) {
-        if (t<300) { setCell(i,E.LEAD); continue; }
+        if (t < 327 && meta[i] > 0) { meta[i]--; temp[i] = Math.max(temp[i], 305); }
+        if (meta[i] === 0 && temp[i] < 300) { setCell(i,E.LEAD); continue; }
       }
       if (c === E.WATER) {
         if (t >= 100) { setCell(i, E.STEAM); continue; }
@@ -1264,12 +1271,19 @@ function stepSim() {
       } else if (c === E.SAND) {
         if (t > 1150) { setCell(i, E.GLASS); continue; }
       } else if (c === E.METAL) {
-        // Make heating of iron responsive and visible even with sparse heat diffusion.
-        if (temp[i] < 720 && hasNeighbor(x,y,i,E.FIRE)) temp[i] += Math.max(20, (720 - temp[i]) * 0.28);
-        if (temp[i] < 1250 && hasNeighbor(x,y,i,E.LAVA)) temp[i] += Math.max(8, (1250 - temp[i]) * 0.12);
-        if (temp[i] < 2200 && hasNeighbor(x,y,i,E.PLASMA)) temp[i] += Math.max(12, (2200 - temp[i]) * 0.16);
-        if (temp[i] > 1450) { setCell(i, E.LAVA); continue; }
+        // Fire and plasma drive iron toward a melt point; the liquid metal cools back to iron.
+        if (hasNeighbor(x,y,i,E.FIRE) && temp[i] < 1600) temp[i] += Math.max(24, (1600 - temp[i]) * 0.32);
+        if (hasNeighbor(x,y,i,E.LAVA) && temp[i] < 1250) temp[i] += Math.max(8, (1250 - temp[i]) * 0.12);
+        if (hasNeighbor(x,y,i,E.PLASMA) && temp[i] < 2200) temp[i] += Math.max(12, (2200 - temp[i]) * 0.16);
+        if (temp[i] > 1450) { setCell(i, E.MOLTEN_IRON); continue; }
         continue;
+      } else if (c === E.MOLTEN_IRON) {
+        temp[i] = Math.max(22, t - 0.9);
+        if (temp[i] < 1450 && meta[i] > 0) {
+          meta[i]--;
+          temp[i] = Math.max(temp[i], 1350); // release latent heat while the iron freezes
+        }
+        if (meta[i] === 0 && temp[i] < 1350) { setCell(i,E.METAL); continue; }
       } else if (c === E.STONE || c === E.BRICK) {
         if (t > 1850) { setCell(i, E.LAVA); continue; }
         continue;
@@ -1418,8 +1432,8 @@ function stepSim() {
       } else if (c === E.SAWDUST) {
         if (t > 230) { setCell(i, E.FIRE); temp[i] = 700; continue; }
       } else if (c === E.LAVA) {
-        temp[i] = Math.max(t - 0.12, 1050);
-        if (t < 520) { setCell(i, E.STONE); continue; }
+        temp[i] = Math.max(22, t - 1.2);
+        if (temp[i] < 650) { setCell(i, E.STONE); continue; }
         // Interact with water -> stone + steam
         if (touchReplace(x, y, i, E.WATER, E.STEAM) || touchReplace(x, y, i, E.SALTWATER, E.STEAM) || touchReplace(x, y, i, E.ICE, E.STEAM)) {
           setCell(i, E.STONE); temp[i] = 300; continue;
@@ -1542,11 +1556,9 @@ function stepSim() {
         } else if (c === E.HYDROGEN) {
           if (t > 80 || elec[i] > 0 || hasNeighbor(x,y,i,E.FIRE) || hasNeighbor(x,y,i,E.PLASMA)) { explode(x,y,12,1.25); continue; }
         } else if (c === E.STEAM) {
+          if (t < 50) { setCell(i, E.WATER); continue; }
           meta[i]--;
-          if (meta[i] <= 0 || t < 50) {
-            setCell(i, Math.random() < 0.65 ? E.WATER : E.EMPTY);
-            continue;
-          }
+          if (meta[i] <= 0) { setCell(i, E.EMPTY); continue; }
         } else if (c === E.SMOKE || c === E.TOXIC) {
           meta[i]--;
           if (meta[i] <= 0) { setCell(i, E.EMPTY); continue; }
@@ -1609,7 +1621,7 @@ function stepSim() {
             if (tc === E.EMPTY || (densityAt(c,i) > densityAt(tc,bi) && !isSolidAt(tc,bi) && !isPowderAt(tc,bi))) { swapCells(i,bi); break; }
           }
         }
-        const disp = c === E.LAVA || c === E.HONEY || c === E.MUD || c === E.SYRUP || c === E.MOLTEN_LEAD ? 1 : (c === E.OIL ? 3 : 5);
+        const disp = c === E.LAVA || c === E.HONEY || c === E.MUD || c === E.SYRUP || c === E.MOLTEN_LEAD || c === E.MOLTEN_IRON ? 1 : (c === E.OIL ? 3 : 5);
         const dir = Math.random() < 0.5 ? -1 : 1;
         for (let step = 1; step <= disp; step++) {
           const tx = x + perpX * dir * step, ty = y + perpY * dir * step;
@@ -1941,6 +1953,9 @@ function renderSim() {
           break;
         case E.MOLTEN_LEAD:
           col = packRGBA(135+(s&24),150+(s&22),165+(s&20));
+          break;
+        case E.MOLTEN_IRON:
+          col = ((x+y+frame)&3)===0 ? packRGBA(255,238,150) : packRGBA(235,65+(s&24),12);
           break;
         case E.HEATER:
           col = meta[i] > 0 ? packRGBA(255, 85, 30) : packRGBA(120, 45, 45);
