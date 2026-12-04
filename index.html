@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Песочница">
@@ -224,6 +224,7 @@ input[type=range] {
 }
 
 .el-tile {
+  appearance: none; font-family: inherit; color: inherit;
   width: var(--tile-sz); height: var(--tile-sz);
   border: 1.5px solid #000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -261,6 +262,90 @@ input[type=range] {
 @media (min-width: 600px) {
   :root { --tile-sz: 58px; }
 }
+
+/* Desktop workspace: a large drawing stage beside a scrollable material shelf. */
+@media (min-width: 900px) and (min-height: 520px) {
+  :root { --tile-sz: 76px; }
+  #app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: 68px auto minmax(0, 1fr);
+  }
+  .topbar {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-height: 68px;
+    padding: 8px 20px;
+  }
+  .tb-logo { width: 42px; height: 42px; flex-basis: 42px; font-size: 23px; }
+  .tb-brand-copy strong { font-size: 14px; }
+  .tb-brand-copy span { font-size: 10px; }
+  .tb-group { gap: 8px; }
+  .tb-btn { min-width: 46px; height: 44px; padding: 0 12px; font-size: 17px; }
+  .tb-btn .lbl { display: inline; font-size: 12px; }
+  #btnMenu { font-size: 15px; letter-spacing: 0; }
+  #stageWrap {
+    grid-column: 1;
+    grid-row: 2 / 4;
+    min-width: 0;
+    border-right: 1px solid rgba(255,255,255,.1);
+  }
+  .cat-strip {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    max-height: 144px;
+    align-content: flex-start;
+    flex-wrap: wrap;
+    overflow-y: auto;
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .cat-chip { padding: 7px 10px; font-size: 11px; }
+  .palette-wrap {
+    grid-column: 2;
+    grid-row: 3;
+    min-height: 0;
+    padding: 8px 10px 12px;
+    border-top: 1px solid rgba(255,255,255,.1);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .palette-grid {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 5px;
+  }
+  .el-tile { width: 100%; height: 76px; border-radius: 9px; border-width: 1px; }
+  .el-tile svg { width: 38px; height: 38px; }
+  .el-tile .t-name { font-size: 10px; }
+  .popover {
+    position: fixed;
+    top: 78px;
+    left: auto;
+    right: 376px;
+    margin: 0;
+    max-height: calc(100dvh - 94px);
+  }
+  .toast { bottom: 20px; }
+}
+
+@media (min-width: 1400px) and (min-height: 520px) {
+  #app { grid-template-columns: minmax(0, 1fr) 400px; }
+  .palette-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .popover { right: 416px; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tb-btn:hover, .menu-action:hover, .seg-btn:hover, .scene-btn:hover { background-color: rgba(255,255,255,.14); }
+  .cat-chip:hover { filter: brightness(1.2); }
+  .el-tile:hover { filter: brightness(1.12); z-index: 2; }
+  .el-tile:focus-visible, button:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
+}
 </style>
 </head>
 <body>
@@ -269,9 +354,9 @@ input[type=range] {
   <header class="topbar">
     <div class="tb-brand"><div class="tb-logo">✺</div><div class="tb-brand-copy"><strong>ПЕСОЧНИЦА</strong><span>СИМУЛЯТОР МАТЕРИАЛОВ</span></div></div>
     <div class="tb-group">
-      <button class="tb-btn" id="btnPlay" title="Пауза / Продолжить">⏸</button>
-      <button class="tb-btn" id="btnUndo" title="Отменить действие">↶</button>
-      <button class="tb-btn" id="btnMenu" title="Дополнительные инструменты">···</button>
+      <button class="tb-btn" id="btnPlay" title="Пауза / Продолжить">⏸ <span class="lbl">Пауза</span></button>
+      <button class="tb-btn" id="btnUndo" title="Отменить последнее действие">↶ <span class="lbl">Отмена</span></button>
+      <button class="tb-btn" id="btnMenu" title="Дополнительные инструменты">··· <span class="lbl">Инструменты</span></button>
     </div>
   </header>
 
@@ -844,9 +929,18 @@ function initDimensions() {
   oCanvas.height = ch * devicePixelRatio;
   oCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
 
-  // Choose crisp pixel size (~2.3 - 3 CSS px per cell, matching SmellyMoo!)
-  const targetW = Math.min(220, Math.max(150, Math.round(cw / 2.35)));
-  const targetH = Math.min(310, Math.max(160, Math.round(targetW * (ch / cw))));
+  // Keep a compact grid on phones, but give desktop displays more simulation detail
+  // without stretching cell proportions: scale both axes together to the same cell size.
+  const desktop = matchMedia('(min-width: 900px) and (min-height: 520px)').matches;
+  let targetW, targetH;
+  if (desktop) {
+    const cellScale = Math.max(2.35, cw / 360, ch / 300);
+    targetW = Math.max(150, Math.round(cw / cellScale));
+    targetH = Math.max(120, Math.round(ch / cellScale));
+  } else {
+    targetW = Math.min(220, Math.max(150, Math.round(cw / 2.35)));
+    targetH = Math.min(310, Math.max(160, Math.round(targetW * (ch / cw))));
+  }
   allocGrid(targetW, targetH);
 }
 
@@ -2223,8 +2317,17 @@ let lineStart = null, lineCur = null;
 
 canvas.addEventListener('wheel', e => e.preventDefault(), {passive:false});
 window.addEventListener('keydown', e => {
-  if (e.code==='Space' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName||'')) { e.preventDefault(); document.getElementById('btnPlay').click(); }
-  if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='z') { e.preventDefault(); doUndo(); }
+  const target = e.target;
+  const typing = target.matches?.('input, textarea, select, [contenteditable="true"]');
+  if (e.key === 'Escape') { closePopovers(); return; }
+  if (e.code === 'Space' && !typing && !target.closest?.('button, [role="button"]')) {
+    e.preventDefault();
+    document.getElementById('btnPlay').click();
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) {
+    e.preventDefault();
+    doUndo();
+  }
 });
 
 canvas.addEventListener('pointerdown', e => {
@@ -2435,17 +2538,21 @@ function renderPalette() {
   const g = document.getElementById('paletteGrid');
   const list = activeCat === 'all' ? PALETTE : PALETTE.filter(p => p.cat === activeCat);
   g.innerHTML = list.map(p => `
-    <div class="el-tile ${p.id === selectedId ? 'selected' : ''}" data-el="${p.id}" style="background:${p.tile}">
+    <button type="button" class="el-tile ${p.id === selectedId ? 'selected' : ''}" data-el="${p.id}" aria-pressed="${p.id === selectedId}" aria-label="${p.name}: ${p.desc}" title="${p.name} — ${p.desc}" style="background:${p.tile}">
       ${tileIcon(p.ico)}
       <span class="t-name">${p.name}</span>
-    </div>`).join('');
+    </button>`).join('');
 
   g.querySelectorAll('.el-tile').forEach(tile => {
     tile.onclick = () => {
       SFX.unlock();
       selectedId = +tile.dataset.el;
       updateSelectedHUD();
-      g.querySelectorAll('.el-tile').forEach(t => t.classList.toggle('selected', +t.dataset.el === selectedId));
+      g.querySelectorAll('.el-tile').forEach(t => {
+        const selected = +t.dataset.el === selectedId;
+        t.classList.toggle('selected', selected);
+        t.setAttribute('aria-pressed', String(selected));
+      });
     };
   });
 }
